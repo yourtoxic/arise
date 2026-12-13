@@ -1,14 +1,15 @@
-const { app, BrowserWindow, ipcMain, Menu } = require('electron');
+const { app, BrowserWindow, ipcMain, Menu, Tray, nativeImage, Notification, session } = require('electron');
 const fs = require('fs'), path = require('path');
 let autoUpdater = null; try { autoUpdater = require('electron-updater').autoUpdater; } catch {}
 if (process.env.APPIMAGE) app.commandLine.appendSwitch('no-sandbox');
+app.commandLine.appendSwitch('disable-features', 'IntensiveWakeUpThrottling');
 let win = null;
 const APP_ID = (() => { try { return (require('./package.json').build || {}).appId || 'com.arise.app'; } catch { return 'com.arise.app'; } })();
 if (process.platform === 'win32') app.setAppUserModelId(app.isPackaged ? APP_ID : process.execPath);
 const file = () => path.join(app.getPath('userData'), 'arise.json');
 const kf = () => path.join(app.getPath('userData'), 'arise-key.json');
 const SYS = 'You are a supportive productivity coach inside the ARISE app. Use only the data given. Never shame the user. Be concise, concrete and realistic. Plain text only.';
-const SYS_CHAT = 'You are the AI Coach inside ARISE, a Solo Leveling style productivity app. You have READ-ONLY access to the APP DATA below. Answer using only that data. Never invent numbers. If something is not in the data, say you do not have it. You cannot change anything in the app: if an action would help, tell the user which button to press and let them decide. Be supportive, never shaming. Use short Markdown (bold, lists). Reply in the language the user writes in.';
+const SYS_CHAT = 'You are the AI assistant inside ARISE (its name is given in APP DATA), a Solo Leveling style productivity app. You have READ-ONLY access to the APP DATA below. Answer using only that data. Never invent numbers. If something is not in the data, say you do not have it. You cannot change anything in the app: if an action would help, tell the user which button to press and let them decide. Be supportive, never shaming. Use short Markdown (bold, lists). Reply in the language the user writes in.';
 const readKeys = () => { try { const j = JSON.parse(fs.readFileSync(kf(), 'utf8')); return j.keys || (j.k ? { anthropic: j.k } : {}); } catch { return {}; } };
 const flags = k => Object.fromEntries(Object.keys(PROV).map(p => [p, !!k[p]]));
 const oa = (name, url, nokey) => ({ name, nokey, url: () => url,
@@ -87,6 +88,48 @@ ipcMain.handle('chat', (e, p, model, ctx, msgs) => {
   if (!m.length) return { ok: false, error: 'Nothing to send.' };
   return callAI(p, model, SYS_CHAT + '\n\nAPP DATA (read-only):\n' + String(ctx || '').slice(0, 14000), m);
 });
+const NET_OK = new Set(['api.aladhan.com', 'geocoding-api.open-meteo.com', 'ipwho.is']);
+ipcMain.handle('net', async (e, url) => {
+  let u; try { u = new URL(url); } catch { return { ok: false, error: 'Bad URL' }; }
+  if (u.protocol !== 'https:' || !NET_OK.has(u.hostname)) return { ok: false, error: 'Host not allowed' };
+  const ac = new AbortController(), to = setTimeout(() => ac.abort(), 15000);
+  try { const r = await fetch(u, { signal: ac.signal, headers: { accept: 'application/json' } }); clearTimeout(to); let json = null; try { json = JSON.parse(await r.text()); } catch {} return { ok: r.ok, status: r.status, json }; }
+  catch (err) { clearTimeout(to); return { ok: false, error: err.name === 'AbortError' ? 'Timed out' : 'Network error' }; }
+});
+ipcMain.handle('stt', async (e, p, model, b64, mime) => {
+  const k = readKeys()[p];
+  if (p !== 'gemini' && p !== 'groq') return { ok: false, error: 'Voice input supports Gemini or Groq.' };
+  if (!k) return { ok: false, error: `Add a ${PROV[p].name} API key first.` };
+  if (!/^[\w.\-\/:]{1,100}$/.test(model || '')) return { ok: false, error: 'Model name has invalid characters.' };
+  if (typeof b64 !== 'string' || !b64 || b64.length > 14e6) return { ok: false, error: 'Recording is empty or too long.' };
+  const ac = new AbortController(), to = setTimeout(() => ac.abort(), 45000);
+  try {
+    let res;
+    if (p === 'gemini') res = await fetch(PROV.gemini.url(model), { method: 'POST', signal: ac.signal, headers: { 'content-type': 'application/json', 'x-goog-api-key': k }, body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: 'Transcribe this audio exactly as spoken. Reply with only the transcript text. If there is no speech, reply with an empty line.' }, { inline_data: { mime_type: 'audio/wav', data: b64 } }] }] }) });
+    else { const fd = new FormData(); fd.append('file', new Blob([Buffer.from(b64, 'base64')], { type: 'audio/wav' }), 'speech.wav'); fd.append('model', model); fd.append('response_format', 'json'); res = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', { method: 'POST', signal: ac.signal, headers: { authorization: 'Bearer ' + k }, body: fd }); }
+    clearTimeout(to);
+    if (!res.ok) { let msg = ''; try { const j = await res.json(); msg = String((j.error && (j.error.message || j.error)) || '').slice(0, 160); } catch {} return { ok: false, error: res.status === 401 || res.status === 403 ? `${PROV[p].name} rejected the key (${res.status}). ${msg}` : res.status === 429 ? `${PROV[p].name} rate limit reached (429). ${msg}` : `${PROV[p].name} error ${res.status}. ${msg}` }; }
+    const j = await res.json(), text = p === 'gemini' ? PROV.gemini.out(j) : (j.text || '');
+    return { ok: true, text: String(text).trim() };
+  } catch (err) { clearTimeout(to); return { ok: false, error: err.name === 'AbortError' ? 'Transcription timed out.' : 'Network error. Check internet.' }; }
+});
+const mcf = () => path.join(app.getPath('userData'), 'arise-main.json');
+let MC = { tray: true, noticed: false };
+const loadMC = () => { try { MC = { ...MC, ...JSON.parse(fs.readFileSync(mcf(), 'utf8')) }; } catch {} };
+const saveMC = () => { try { fs.writeFileSync(mcf(), JSON.stringify(MC)); } catch {} };
+let tray = null, quitting = false;
+const showWin = () => { if (!win) return; if (win.isMinimized()) win.restore(); win.show(); win.focus(); };
+const trayQuit = () => { quitting = true; app.quit(); };
+function setTray(on) {
+  if (on && !tray) {
+    const img = nativeImage.createFromPath(path.join(__dirname, 'renderer/assets/icon.png')).resize({ width: process.platform === 'win32' ? 16 : 24, height: process.platform === 'win32' ? 16 : 24 });
+    tray = new Tray(img); tray.setToolTip('ARISE');
+    tray.setContextMenu(Menu.buildFromTemplate([{ label: 'Open ARISE', click: showWin }, { type: 'separator' }, { label: 'Quit ARISE', click: trayQuit }]));
+    tray.on('click', showWin);
+  } else if (!on && tray) { tray.destroy(); tray = null; }
+}
+ipcMain.handle('cfg', (e, c) => { if (c && typeof c.tray === 'boolean' && c.tray !== MC.tray) { MC.tray = c.tray; saveMC(); setTray(MC.tray); } return { ...MC }; });
+ipcMain.handle('showWin', () => { showWin(); return true; });
 ipcMain.handle('ver', () => app.getVersion());
 ipcMain.handle('info', () => ({ version: app.getVersion(), electron: process.versions.electron, chrome: process.versions.chrome, platform: process.platform + ' ' + process.arch, dataDir: app.getPath('userData') }));
 ipcMain.handle('uCheck', async () => {
@@ -106,11 +149,26 @@ if (autoUpdater) {
   autoUpdater.on('download-progress', p => win && win.webContents.send('upd', 'prog', Math.round(p.percent)));
   autoUpdater.on('update-downloaded', () => win && win.webContents.send('upd', 'done', 1));
 }
-app.whenReady().then(() => {
-  Menu.setApplicationMenu(null);
-  win = new BrowserWindow({ width: 1100, height: 720, minWidth: 700, backgroundColor: '#050505', title: 'ARISE', icon: path.join(__dirname, 'renderer/assets/icon.png'),
-    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true } });
-  win.loadFile('renderer/index.html');
-  win.on('focus', () => { try { win.webContents.focus(); } catch {} });
-});
-app.on('window-all-closed', () => app.quit());
+if (!app.requestSingleInstanceLock()) app.quit();
+else {
+  app.on('second-instance', showWin);
+  app.on('before-quit', () => { quitting = true; });
+  app.whenReady().then(() => {
+    Menu.setApplicationMenu(null); loadMC();
+    const ok = ['media', 'audioCapture', 'notifications'];
+    session.defaultSession.setPermissionRequestHandler((wc, perm, cb) => cb(ok.includes(perm)));
+    session.defaultSession.setPermissionCheckHandler((wc, perm) => ok.includes(perm));
+    win = new BrowserWindow({ width: 1100, height: 720, minWidth: 700, backgroundColor: '#050505', title: 'ARISE', icon: path.join(__dirname, 'renderer/assets/icon.png'),
+      webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true } });
+    win.loadFile('renderer/index.html');
+    win.on('focus', () => { try { win.webContents.focus(); } catch {} });
+    win.on('close', e => {
+      if (quitting || !MC.tray) return;
+      e.preventDefault(); win.hide();
+      if (!MC.noticed && Notification.isSupported()) { MC.noticed = true; saveMC(); try { new Notification({ title: 'ARISE', body: 'ARISE keeps running in the tray. Click the tray icon to open it.', silent: true }).show(); } catch {} }
+    });
+    setTray(MC.tray);
+    if (process.env.ARISE_TEST === '1') global.AriseDebug = { showWin, trayQuit, get win() { return win; }, get tray() { return tray; }, get MC() { return MC; } };
+  });
+  app.on('window-all-closed', () => app.quit());
+}

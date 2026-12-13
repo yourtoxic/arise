@@ -29,8 +29,9 @@ Turn real tasks into quests, earn XP, level up, and recover fairly when you miss
 | Shadow Army | Focus timer ("dungeon"), unlocks shadow soldiers by total focus time. Each gives a small passive bonus |
 | Puzzle | Dual N-Back, Nonograms (pixel art collection), Sudoku / Killer / Wordoku, Logic Grid, Block Puzzle. Daily challenges, saved progress, capped XP |
 | Inventory | Badges for milestones |
-| AI Coach | Optional. Breaks a task into steps, reviews your week. Suggestions only |
+| Nyxis (AI assistant) | Optional, rename it in Settings. Text chat and Voice mode (speak, hear replies). Read-only, suggestions only |
 | Profile | Name, goal, avatar, rank title, lifetime totals |
+| Prayer | Optional, off by default. Location based prayer times, countdown, rak’ah and rules, reminders, offline calculation |
 | Guide | In-app instructions |
 | Settings | Penalty config, rest days, reminders, data export and import |
 
