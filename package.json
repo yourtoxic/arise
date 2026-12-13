@@ -1,10 +1,6 @@
 {
   "name": "arise",
-<<<<<<< HEAD
-  "version": "1.1.0",
-=======
   "version": "1.1.1",
->>>>>>> master
   "description": "ARISE - productivity, discipline and activity system",
   "author": {
     "name": "MD Tajriyan Rahman",
@@ -19,12 +15,8 @@
   "main": "main.js",
   "scripts": {
     "start": "electron . --no-sandbox",
-<<<<<<< HEAD
-    "build:deb": "electron-builder --linux deb"
-=======
     "build:deb": "electron-builder --linux deb",
     "build:pacman": "electron-builder --linux pacman"
->>>>>>> master
   },
   "dependencies": {
     "electron-updater": "^6.3.9"
@@ -47,12 +39,8 @@
     "linux": {
       "target": [
         "AppImage",
-<<<<<<< HEAD
-        "deb"
-=======
         "deb",
         "pacman"
->>>>>>> master
       ],
       "category": "Utility",
       "maintainer": "Toxic <yourtoxic@users.noreply.github.com>",
@@ -82,9 +70,6 @@
       "repo": "arise",
       "releaseType": "release"
     },
-<<<<<<< HEAD
-    "copyright": "Copyright © 2026 MD Tajriyan Rahman"
-=======
     "copyright": "Copyright © 2026 MD Tajriyan Rahman",
     "appImage": {
       "artifactName": "ARISE-linux-${arch}.${ext}"
@@ -92,6 +77,5 @@
     "pacman": {
       "afterInstall": "build/after-install.sh"
     }
->>>>>>> master
   }
 }

@@ -21,12 +21,9 @@ jobs:
         with:
           node-version: 22
           cache: npm
-<<<<<<< HEAD
-=======
       - name: Linux packaging tools (pacman target)
         if: matrix.os == 'ubuntu-latest'
         run: sudo apt-get update && sudo apt-get install -y libarchive-tools zstd
->>>>>>> master
       - run: npm ci
       - run: npx electron-builder ${{ matrix.flag }} --publish always
         env:
