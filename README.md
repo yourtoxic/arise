@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="build/icon.ng" alt="Butu Logo" width="240" />
+<img src="build/icon.png" alt="ARISE" width="240" />
 
 
 # ARISE
