@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="build/icon.png" alt="ARISE" width="200" />
+<img src="build/icon.png" alt="ARISE" width="160" />
 
 
 # ARISE
