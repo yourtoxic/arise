@@ -15,9 +15,21 @@ const onbHtml = () => {
   <div class="row" style="justify-content:center">${st ? '<button class="btn q" data-act="ob_back">Back</button>' : ''}<button class="btn q" data-act="ob_skip">Skip</button><button class="btn" data-act="ob_next">${st === ONB.length - 1 ? 'Finish' : 'Next'}</button></div><small><a href="#" data-act="ob_skipall">Skip setup</a></small></div></div>`;
 };
 function onbChips() { const c = document.getElementById('onbch'); if (c) c.innerHTML = (S.profile.hobbies || []).map((h, i) => `<span class="chipx">${esc(h)} <button class="btn q" data-act="ob_del" data-id="${i}" title="Remove">x</button></span>`).join(''); }
+<<<<<<< HEAD
 function onbPaint() {
   const b = box('onbbox'); if (!setH(b, onbOn() ? onbHtml() : '')) return;
   if (onbOn()) { onbChips(); const f = document.getElementById('onbv'); if (f) f.focus(); }
+=======
+let onbWas = false;
+function onbPaint() {
+  const on = onbOn(), b = box('onbbox'); if (!setH(b, on ? onbHtml() : '')) return;
+  if (on) {
+    // fade in only when the overlay first appears; re-fading on every step let the dashboard show through
+    if (!onbWas && b.firstElementChild && b.firstElementChild.animate) b.firstElementChild.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 400, easing: 'ease' });
+    onbChips(); const f = document.getElementById('onbv'); if (f) f.focus();
+  }
+  onbWas = on;
+>>>>>>> master
 }
 const onbErr = m => { const e = document.getElementById('onberr'); if (e) e.textContent = m || ''; };
 function onbNext(skip) {

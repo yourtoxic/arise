@@ -7,7 +7,11 @@ body{background:var(--bk);color:var(--ice);font:15px/1.5 'Rajdhani','Ubuntu Cond
 nav{position:sticky;top:0;height:100vh;height:100dvh;max-height:100dvh;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--line) transparent;padding:22px 12px;border-right:1px solid var(--line);background:linear-gradient(180deg,var(--navy),#06060d);display:flex;flex-direction:column;gap:4px}
 nav>*{flex-shrink:0}
 nav h2{margin:0 0 18px 10px;font-size:28px;letter-spacing:.32em;color:var(--cy);text-shadow:0 0 16px var(--blue)}
+<<<<<<< HEAD
 nav button{display:flex;gap:10px;align-items:center;background:none;border:0;border-left:2px solid transparent;color:var(--mute);padding:10px 12px;font:inherit;font-size:17px;font-weight:600;cursor:pointer;transition:.2s}
+=======
+nav button[hidden]{display:none!important}nav button{display:flex;gap:10px;align-items:center;background:none;border:0;border-left:2px solid transparent;color:var(--mute);padding:10px 12px;font:inherit;font-size:17px;font-weight:600;cursor:pointer;transition:.2s}
+>>>>>>> master
 nav button svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6}
 nav button:hover{color:var(--ice);background:linear-gradient(90deg,#176bff33,transparent)}
 nav button.on{color:var(--cy);border-color:var(--cy);background:linear-gradient(90deg,#176bff44,transparent)}
@@ -219,7 +223,11 @@ main.enter .bar i{transform-origin:left;animation:barin .9s cubic-bezier(.2,.8,.
 body.rm *,body.rm *::before,body.rm *::after{animation-duration:.01ms!important;animation-iteration-count:1!important;animation-delay:0s!important;transition-duration:.01ms!important}
 @media (prefers-reduced-motion:reduce){main.enter>*,main.enter .bar i,.hbox img,.sh.on img.sa,.tag.act{animation:none!important}}
 /* ---- onboarding ---- */
+<<<<<<< HEAD
 .onb{position:fixed;inset:0;z-index:45;display:grid;place-items:center;background:radial-gradient(800px 500px at 50% 40%,#0b1a40 0,#030409 75%);animation:dgin .4s ease both}
+=======
+.onb{position:fixed;inset:0;z-index:45;display:grid;place-items:center;background:radial-gradient(800px 500px at 50% 40%,#0b1a40 0,#030409 75%);}
+>>>>>>> master
 .onbin{width:min(480px,92vw);text-align:center;margin:0}.onbin h2{margin:6px 0;font-size:28px}.onbin input,.onbin select{font-size:18px;text-align:center}
 .onbin input#onbv{width:min(300px,80%)}.onberr{color:var(--amb);min-height:1.4em;margin:6px 0}
 .onbdots{display:flex;gap:8px;justify-content:center;margin:8px 0 14px}.onbdots i{width:10px;height:10px;border-radius:50%;background:#10244e;transition:transform .2s,background .2s}.onbdots i.on{background:var(--cy);transform:scale(1.35)}.onbdots i.done{background:var(--blue)}

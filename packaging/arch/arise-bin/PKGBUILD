@@ -1,0 +1,52 @@
+# Maintainer: MD Tajriyan Rahman <toxic@users.noreply.github.com>
+# AUR package for Arch Linux / CachyOS / Manjaro / EndeavourOS.
+# Replace YOURNAME with the GitHub owner, then: makepkg -si
+pkgname=arise-bin
+_name=arise
+pkgver=1.1.1
+pkgrel=1
+pkgdesc='ARISE - productivity, discipline and activity system'
+arch=('x86_64')
+url='https://github.com/YOURNAME/arise'
+license=('MIT')
+depends=('gtk3' 'nss' 'alsa-lib' 'libxss' 'libnotify' 'xdg-utils')
+optdepends=('speech-dispatcher: spoken replies in Nyxis voice mode')
+options=('!strip' '!debug')
+provides=("$_name")
+conflicts=("$_name")
+source=("ARISE-$pkgver-linux-x64.AppImage::$url/releases/download/v$pkgver/ARISE-linux-x64.AppImage")
+noextract=("ARISE-$pkgver-linux-x64.AppImage")
+sha256sums=('SKIP') # run: updpkgsums
+
+prepare() {
+  chmod +x "ARISE-$pkgver-linux-x64.AppImage"
+  ./"ARISE-$pkgver-linux-x64.AppImage" --appimage-extract >/dev/null   # no FUSE needed
+}
+
+package() {
+  install -d "$pkgdir/opt/$_name" "$pkgdir/usr/bin"
+  cp -r squashfs-root/. "$pkgdir/opt/$_name/"
+  rm -f "$pkgdir/opt/$_name/AppRun" "$pkgdir/opt/$_name"/*.desktop "$pkgdir/opt/$_name/.DirIcon"
+  chmod -R u+rwX,go+rX,go-w "$pkgdir/opt/$_name"
+  [ -f "$pkgdir/opt/$_name/chrome-sandbox" ] && chmod 4755 "$pkgdir/opt/$_name/chrome-sandbox"
+
+  printf '#!/bin/sh\nexec /opt/%s/%s --no-sandbox "$@"\n' "$_name" "$_name" > "$pkgdir/usr/bin/$_name"
+  chmod 755 "$pkgdir/usr/bin/$_name"
+
+  install -Dm644 /dev/stdin "$pkgdir/usr/share/applications/$_name.desktop" <<DESK
+[Desktop Entry]
+Name=ARISE
+Comment=Productivity, discipline and activity system
+Exec=/usr/bin/$_name %U
+Icon=$_name
+Terminal=false
+Type=Application
+Categories=Utility;
+StartupWMClass=ARISE
+DESK
+  for s in 16 32 48 64 128 256 512; do
+    f="squashfs-root/usr/share/icons/hicolor/${s}x${s}/apps/$_name.png"
+    [ -f "$f" ] && install -Dm644 "$f" "$pkgdir/usr/share/icons/hicolor/${s}x${s}/apps/$_name.png"
+  done
+  [ -f LICENSE ] && install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE" || true
+}

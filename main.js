@@ -117,7 +117,24 @@ const mcf = () => path.join(app.getPath('userData'), 'arise-main.json');
 let MC = { tray: true, noticed: false };
 const loadMC = () => { try { MC = { ...MC, ...JSON.parse(fs.readFileSync(mcf(), 'utf8')) }; } catch {} };
 const saveMC = () => { try { fs.writeFileSync(mcf(), JSON.stringify(MC)); } catch {} };
+<<<<<<< HEAD
 let tray = null, quitting = false;
+=======
+// Arch/CachyOS: a stale GPU cache after an update, or a bad GPU driver, gives a blank window.
+loadMC();
+try {
+  if (MC.ver !== app.getVersion()) {
+    const ud = app.getPath('userData');
+    for (const d of ['GPUCache', 'DawnGraphiteCache', 'DawnWebGPUCache', 'ShaderCache', 'GrShaderCache', 'Code Cache']) { try { fs.rmSync(path.join(ud, d), { recursive: true, force: true }); } catch {} }
+    MC.ver = app.getVersion(); saveMC();
+  }
+} catch {}
+if (MC.nogpu || process.env.ARISE_NOGPU === '1') app.disableHardwareAcceleration();
+let tray = null, quitting = false;
+let gpuHit = false;
+const relaunch = () => { quitting = true; if (process.env.APPIMAGE) app.relaunch({ execPath: process.env.APPIMAGE }); else app.relaunch(); app.exit(0); };
+app.on('child-process-gone', (e, d) => { if (d.type === 'GPU' && d.reason !== 'clean-exit' && !MC.nogpu && !gpuHit) { gpuHit = true; MC.nogpu = true; saveMC(); relaunch(); } });
+>>>>>>> master
 const showWin = () => { if (!win) return; if (win.isMinimized()) win.restore(); win.show(); win.focus(); };
 const trayQuit = () => { quitting = true; app.quit(); };
 function setTray(on) {
@@ -161,6 +178,12 @@ else {
     win = new BrowserWindow({ width: 1100, height: 720, minWidth: 700, backgroundColor: '#050505', title: 'ARISE', icon: path.join(__dirname, 'renderer/assets/icon.png'),
       webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true } });
     win.loadFile('renderer/index.html');
+<<<<<<< HEAD
+=======
+    let bad = 0;
+    win.webContents.on('render-process-gone', () => { if (bad++ < 2) win.reload(); });
+    win.webContents.on('did-fail-load', (e, c, d, u, main) => { if (main && bad++ < 2) setTimeout(() => win && !win.isDestroyed() && win.loadFile('renderer/index.html'), 600); });
+>>>>>>> master
     win.on('focus', () => { try { win.webContents.focus(); } catch {} });
     win.on('close', e => {
       if (quitting || !MC.tray) return;
