@@ -1,5 +1,8 @@
 <div align="center">
 
+<img src="build/icon.ng" alt="Butu Logo" width="240" />
+
+
 # ARISE
 
 **From Zero to Unstoppable.**
