@@ -167,10 +167,12 @@ function chatCtx(q) {
   if (any(/\bage\b|hobby|hobbies|height|weight|profile|about me|who am i/)) { const P = S.profile; sec.push(`PROFILE: age ${P.age || 'not set'}; hobbies ${(P.hobbies || []).join(', ') || 'not set'}; height ${hFmt(P) || 'not set'}; weight ${wFmt(P) || 'not set'}; goal ${P.goal || 'not set'}. Do not give medical advice.`); }
   return sec.join('\n\n');
 }
+let chatSeq = 0;
 async function sendChat(vt) {
-  const el = document.getElementById('cin'), txt = vt != null ? String(vt).trim() : ((el && el.value) || '').trim(); if (!txt || busy) return null;
+  const el = document.getElementById('cin'), txt = vt != null ? String(vt).trim() : ((el && el.value) || '').trim(); if (!txt || (busy && vt == null)) return null; const my = ++chatSeq;
   S.chat.push({ role: 'user', text: txt, at: Date.now() }); S.chat = S.chat.slice(-40); busy = true; coach = null; if (vt == null && el) el.value = ''; save(); render();
-  const r = await window.arise.chat(prov(), model(), chatCtx(txt), S.chat.slice(-12).map(m => ({ role: m.role, content: m.text }))); busy = false;
+  const r = await window.arise.chat(prov(), model(), chatCtx(txt), S.chat.slice(-12).map(m => ({ role: m.role, content: m.text })));
+  if (my !== chatSeq) return null; busy = false; // a newer voice request replaced this one
   if (r.ok) S.chat.push({ role: 'assistant', text: r.text, at: Date.now() }); else coach = { err: r.error };
   save(); render(); return r.ok ? r.text : null;
 }
@@ -389,7 +391,7 @@ const vSet = () => `<h1>Settings</h1><div class="win"><div class="row"><label><i
   <div class="win"><h3>Nyxis, background and appearance</h3><div class="row"><label>Assistant name <input id="snx" value="${esc(aiName())}" maxlength="20" size="16"></label></div><div class="row"><label><input type="checkbox" id="str" ${S.tray !== false ? 'checked' : ''}> Keep ARISE running in the tray when the window is closed</label></div><div class="row"><label>Animations <select id="smo"><option value="auto" ${S.motion === 'auto' || !S.motion ? 'selected' : ''}>Follow system setting</option><option value="reduced" ${S.motion === 'reduced' ? 'selected' : ''}>Reduced</option><option value="full" ${S.motion === 'full' ? 'selected' : ''}>Full</option></select></label></div><button class="btn" data-act="sbg">Save</button></div>${typeof prSettings === 'function' ? prSettings() : ''}
   <div class="win"><h3>Backup</h3><div class="row"><button class="btn" data-act="exp">Export data</button><label class="btn q">Import data<input id="imp" type="file" accept=".json" hidden></label></div><small>Import replaces current data.</small></div>
   <div class="win sys"><h3>Reset application</h3><p>Permanently deletes quests, daily quests, notes, XP, HP, debt, rank, titles, streaks, penalties, shadows, items, rewards, skills, equipment, goals, achievements, statistics and all settings on this computer. Kept: your API keys and the app itself. Export a backup first. This cannot be undone.</p><div class="row"><input id="rst" placeholder="Type RESET" size="12" autocomplete="off"><button class="btn" data-act="reset">Reset everything</button></div></div>`;
-const PV = { gemini: ['Gemini', 'gemini-2.5-flash', 0, 'aistudio.google.com/apikey'], groq: ['Groq', 'llama-3.3-70b-versatile', 0, 'console.groq.com/keys'], openrouter: ['OpenRouter', 'meta-llama/llama-3.3-70b-instruct:free', 0, 'openrouter.ai/keys (pick models ending in :free)'],
+const PV = { gemini: ['Gemini', 'gemini-3.5-flash-lite', 0, 'aistudio.google.com/apikey'], groq: ['Groq', 'llama-3.3-70b-versatile', 0, 'console.groq.com/keys'], openrouter: ['OpenRouter', 'meta-llama/llama-3.3-70b-instruct:free', 0, 'openrouter.ai/keys (pick models ending in :free)'],
   mistral: ['Mistral', 'mistral-small-latest', 0, 'console.mistral.ai'], nvidia: ['NVIDIA', 'meta/llama-3.3-70b-instruct', 0, 'build.nvidia.com'], cerebras: ['Cerebras', 'llama-3.3-70b', 0, 'cloud.cerebras.ai (may be credits, not free)'],
   ollama: ['Ollama (local)', 'llama3.2', 1, 'ollama.com (runs on your PC, fully free)'], deepseek: ['DeepSeek (paid)', 'deepseek-chat', 0, 'platform.deepseek.com'], anthropic: ['Anthropic (paid)', 'claude-sonnet-5-5', 0, 'console.anthropic.com'] };
 const ready = () => PV[prov()][2] || keys[prov()];
@@ -499,7 +501,7 @@ function render() {
   setH(sh.chip, `<button class="chip" data-go="prof">${avHtml()}<span>${esc(S.profile.name || 'Hunter')}<small>Lv ${lvl(S.xp).l} · Rank ${rank(lvl(S.xp).l)}</small></span></button>`);
   sh.nav.querySelectorAll('button[data-go]').forEach(b => b.classList.toggle('on', b.dataset.go === view));
   const cb = sh.nav.querySelector('[data-go=coach]'); if (cb && cb.lastChild && cb.lastChild.textContent !== aiName()) cb.lastChild.textContent = aiName();
-  const pb = sh.nav.querySelector('[data-go=prayer]'); if (pb && pb.hidden !== !(S.pr && S.pr.on)) pb.hidden = !(S.pr && S.pr.on);
+  const pb = sh.nav.querySelector('[data-go=prayer]'); if (pb) { const off = !(S.pr && S.pr.on); if (pb.hidden !== off) pb.hidden = off; pb.style.display = off ? 'none' : ''; }
   if (view === 'prayer' && !(S.pr && S.pr.on)) view = 'dash';
   if (lastView === 'coach' && view !== 'coach' && typeof voiceLeave === 'function') voiceLeave();
   const html = V[view](), changedView = lastView !== view; lastView = view;
@@ -678,6 +680,7 @@ function fxApply() {
 function applyMotion() { document.body.classList.toggle('rm', reducedMotion()); fxApply(); }
 (function fx() { const c = document.getElementById('fx'), fit = () => { c.width = Math.ceil(innerWidth / 2); c.height = Math.ceil(innerHeight / 2); }; fit(); addEventListener('resize', fit); document.addEventListener('visibilitychange', fxApply); matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', applyMotion); })();
 function initExtras(d) {
+  { const m = S.ai && S.ai.models; if (m && m.gemini === 'gemini-2.5-flash') m.gemini = 'gemini-3.5-flash-lite'; const vm = S.ai && S.ai.voice && S.ai.voice.models; if (vm && vm.gemini === 'gemini-2.5-flash') vm.gemini = 'gemini-3.5-flash-lite'; }
   if (!d) S.onb = { done: false, step: 0 }; else if (!d.onb) S.onb = { done: true, step: 0 };
   if (S.tray === undefined) S.tray = true; window.arise.cfg({ tray: S.tray !== false }); applyMotion();
   if (S.pr && S.pr.on && typeof prRefresh === 'function') prRefresh(false);

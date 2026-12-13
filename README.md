@@ -157,3 +157,28 @@ GitHub Actions builds the packages and publishes a Release. The AppImage updates
 ## License
 
 [MIT](LICENSE) for the code in this repository. This does not cover *Solo Leveling* or any of its characters, names or artwork.
+
+## Arch Linux / CachyOS / Manjaro
+
+Each release now ships a native pacman package next to the AppImage and .deb:
+
+```bash
+sudo pacman -U arise-1.1.1.pacman
+```
+
+AUR / PKGBUILD (build from the release AppImage): `packaging/arch/arise-bin/PKGBUILD`
+
+```bash
+cd packaging/arch/arise-bin && makepkg -si
+```
+
+AppImage on Arch: it needs `fuse2` (`sudo pacman -S fuse2`) or run it with `--appimage-extract-and-run`.
+
+### Blank window on Arch / CachyOS
+ARISE clears stale GPU caches after every update and switches to software rendering by itself if the GPU process crashes. To force it:
+
+```bash
+ARISE_NOGPU=1 ./ARISE-linux-x64.AppImage
+```
+
+To see the real error, start it from a terminal and read the output.
