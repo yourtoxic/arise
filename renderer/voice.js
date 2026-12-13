@@ -4,11 +4,7 @@ const aiMode = () => S.ai.mode === 'voice' ? 'voice' : 'text';
 const vcfg = () => { const v = S.ai.voice = S.ai.voice || {}; v.stt = v.stt || 'gemini'; v.rate = v.rate || 1; if (v.auto === undefined) v.auto = true; v.voice = v.voice || ''; v.models = v.models || {}; return v; };
 const STTM = { gemini: 'gemini-3.5-flash-lite', groq: 'whisper-large-v3-turbo' };
 const sttModel = () => vcfg().models[vcfg().stt] || STTM[vcfg().stt];
-<<<<<<< HEAD
-let vs = { state: 'idle', err: '', last: '', reply: '' }, vStream = null, vRec = null, vChunks = [], vTO = null;
-=======
 let vs = { state: 'idle', err: '', last: '', reply: '' }, vStream = null, vRec = null, vChunks = [], vTO = null, vGen = 0, vUtt = null;
->>>>>>> master
 const modeSwitch = () => `<div class="row"><b>Mode</b><button class="btn ${aiMode() === 'text' ? '' : 'q'}" data-act="vx_mode" data-m="text">Text</button><button class="btn ${aiMode() === 'voice' ? '' : 'q'}" data-act="vx_mode" data-m="voice">Voice</button></div>`;
 const voices = () => ('speechSynthesis' in window) ? speechSynthesis.getVoices() : [];
 const canSpeak = () => voices().length > 0;
@@ -27,14 +23,10 @@ const vSetState = s => { vs.state = s; if (s !== 'idle') vs.err = ''; vPaint(); 
 const vErr = m => { vs.err = m; vs.state = 'idle'; vRelease(); vPaint(); };
 function vRelease() { if (vStream) { vStream.getTracks().forEach(t => t.stop()); vStream = null; } }
 function vStopRec() { clearTimeout(vTO); if (vRec && vRec.state !== 'inactive') vRec.stop(); }
-<<<<<<< HEAD
-function voiceLeave() { if (vs.state === 'idle') return; const was = vs.state; vs.state = 'idle'; clearTimeout(vTO); if (vRec && vRec.state !== 'inactive') { try { vRec.stop(); } catch {} } vRelease(); if ('speechSynthesis' in window) speechSynthesis.cancel(); vPaint(); }
-=======
 function vHush() { if (!('speechSynthesis' in window)) return; try { speechSynthesis.cancel(); speechSynthesis.resume(); } catch {} setTimeout(() => { try { speechSynthesis.cancel(); } catch {} }, 80); }
 // Cancel EVERYTHING (recording, transcribing, waiting for reply, speaking). Bumping vGen makes any in-flight step drop its result.
 function vCancel() { vGen++; clearTimeout(vTO); if (vRec && vRec.state !== 'inactive') { try { vRec.onstop = null; vRec.stop(); } catch {} } vChunks = []; vRelease(); vHush(); vUtt = null; vs.state = 'idle'; vs.err = ''; vPaint(); }
 function voiceLeave() { if (vs.state === 'idle') return; vCancel(); }
->>>>>>> master
 const b64 = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); };
 async function toWav(blob) {
   const buf = await blob.arrayBuffer(), ac = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 16000 }); let ab;
@@ -47,39 +39,6 @@ async function toWav(blob) {
 }
 async function vMic() {
   if (vs.state === 'listening') return vStopRec();
-<<<<<<< HEAD
-  if (vs.state !== 'idle') return;
-  const v = vcfg(); vs.err = '';
-  if (!keys[v.stt]) return vErr(`Add a ${v.stt === 'groq' ? 'Groq' : 'Gemini'} API key in Voice settings first.`);
-  if (!ready()) return vErr('Choose a provider and add its key (above) for replies first.');
-  try { vStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
-  catch { return vErr('Microphone is blocked or missing. Allow ARISE to use the microphone in system settings.'); }
-  vChunks = []; vRec = new MediaRecorder(vStream); vRec.ondataavailable = e => { if (e.data.size) vChunks.push(e.data); }; vRec.onstop = vOnStop; vRec.start();
-  clearTimeout(vTO); vTO = setTimeout(vStopRec, 60000); vSetState('listening');
-}
-async function vOnStop() {
-  vRelease(); const blob = new Blob(vChunks, { type: (vRec && vRec.mimeType) || 'audio/webm' }); vChunks = [];
-  if (vs.state !== 'listening') return;
-  if (blob.size < 800) return vErr('Did not hear anything. Try again.');
-  vSetState('transcribing'); let wav;
-  try { wav = await toWav(blob); } catch { return vErr('Could not read the recording.'); }
-  const r = await window.arise.stt(vcfg().stt, sttModel(), wav, 'audio/wav');
-  if (vs.state !== 'transcribing') return;
-  if (!r.ok) return vErr(r.error); if (!r.text) return vErr('No speech found. Try again.');
-  vs.last = r.text; vs.reply = ''; vSetState('thinking');
-  const reply = await sendChat(r.text);
-  if (vs.state !== 'thinking') return;
-  if (!reply) return vErr((coach && coach.err) || 'No reply.');
-  vs.reply = reply; vPaintLines();
-  if (vcfg().auto && canSpeak()) vSpeak(reply); else vSetState('idle');
-}
-const plain = t => t.replace(/```[\s\S]*?```/g, ' ').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/[`*_#>~]/g, '').replace(/\s+/g, ' ').trim();
-function vSpeak(text) {
-  speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(plain(text).slice(0, 1800)), v = vcfg(), vo = voices().find(x => x.voiceURI === v.voice);
-  u.rate = v.rate; if (vo) { try { u.voice = vo; } catch {} u.lang = vo.lang; }
-  u.onend = u.onerror = () => { if (vs.state === 'speaking') vSetState('idle'); };
-  vSetState('speaking'); speechSynthesis.speak(u);
-=======
   if (vs.state !== 'idle') vCancel();
   const g = ++vGen, v = vcfg(); vs.err = '';
   if (!keys[v.stt]) return vErr(`Add a ${v.stt === 'groq' ? 'Groq' : 'Gemini'} API key in Voice settings first.`);
@@ -115,17 +74,12 @@ function vSpeak(text, g) {
   u.onend = u.onerror = () => { if (g === vGen && vs.state === 'speaking') vSetState('idle'); };
   vUtt = u; vSetState('speaking');
   setTimeout(() => { if (g === vGen && vs.state === 'speaking') speechSynthesis.speak(u); }, 120);
->>>>>>> master
 }
 EXT.vx_ = b => {
   const a = b.dataset.act, g = i => (document.getElementById(i) || {});
   if (a === 'vx_mode') { S.ai.mode = b.dataset.m === 'voice' ? 'voice' : 'text'; if (S.ai.mode === 'text') voiceLeave(); return true; }
   if (a === 'vx_mic') { vMic(); return false; }
-<<<<<<< HEAD
-  if (a === 'vx_stop') { if ('speechSynthesis' in window) speechSynthesis.cancel(); if (vs.state === 'speaking') vSetState('idle'); return false; }
-=======
   if (a === 'vx_stop') { vCancel(); return false; }
->>>>>>> master
   if (a === 'vx_save') { const v = vcfg(); v.stt = g('vcp').value === 'groq' ? 'groq' : 'gemini'; const m = String(g('vcm').value || '').trim().replace(/[^\w.\-\/:]/g, ''); v.models[v.stt] = m || STTM[v.stt]; v.voice = g('vcv').value || ''; v.rate = Math.min(1.6, Math.max(.6, +g('vcr').value || 1)); v.auto = !!g('vca').checked; say('VOICE SETTINGS SAVED', aiName()); return true; }
   if (a === 'vx_key') { const k = String(g('vck').value || '').trim(); if (!k) { say('INPUT NEEDED', 'Enter a key.'); return false; } window.arise.setKey(vcfg().stt, k).then(x => { keys = x; say('KEY SAVED', 'Voice key stored locally.'); }); return false; }
   return false;
