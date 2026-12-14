@@ -242,3 +242,17 @@ body.rm *,body.rm *::before,body.rm *::after{animation-duration:.01ms!important;
 .tag.fin{color:var(--mute);border-color:#1d3a6b}
 
 body.idle .hbox img,body.idle .sh.on img.sa,body.idle .tag.act{animation-play-state:paused}
+
+.fold>summary{cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:12px;list-style:none;user-select:none}
+.fold>summary::-webkit-details-marker{display:none}
+.fold>summary h3{margin:0}
+.fold>summary small{margin-left:auto;color:var(--mute);text-align:right}
+.fold>summary::after{content:'\25B8';color:var(--cy);font-size:16px;transition:transform .2s}
+.fold[open]>summary::after{transform:rotate(90deg)}
+.fold[open]>summary{margin-bottom:12px}
+.qbox{border-left:3px solid var(--cy);padding-top:12px;padding-bottom:12px}
+.qtx{margin:6px 0 0;min-height:3.2em;font-size:18px;line-height:1.55;font-style:italic;color:var(--ice);transition:opacity .5s ease,transform .5s ease}
+.qtx.out{opacity:0;transform:translateY(-6px)}
+.qtx.typing::after{content:'\258C';margin-left:2px;color:var(--cy);animation:qblink .8s steps(1) infinite}
+@keyframes qblink{50%{opacity:0}}
+@media (prefers-reduced-motion:reduce){.qtx{transition:none}.qtx.typing::after{animation:none}}
