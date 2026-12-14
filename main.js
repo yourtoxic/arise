@@ -1,5 +1,5 @@
 const { app, BrowserWindow, ipcMain, Menu, Tray, nativeImage, Notification, session } = require('electron');
-const fs = require('fs'), path = require('path');
+const fs = require('fs'), path = require('path'), { spawn } = require('child_process');
 let autoUpdater = null; try { autoUpdater = require('electron-updater').autoUpdater; } catch {}
 if (process.env.APPIMAGE) app.commandLine.appendSwitch('no-sandbox');
 app.commandLine.appendSwitch('disable-features', 'IntensiveWakeUpThrottling');
@@ -9,7 +9,7 @@ if (process.platform === 'win32') app.setAppUserModelId(app.isPackaged ? APP_ID 
 const file = () => path.join(app.getPath('userData'), 'arise.json');
 const kf = () => path.join(app.getPath('userData'), 'arise-key.json');
 const SYS = 'You are a supportive productivity coach inside the ARISE app. Use only the data given. Never shame the user. Be concise, concrete and realistic. Plain text only.';
-const SYS_CHAT = 'You are the AI assistant inside ARISE (its name is given in APP DATA), a Solo Leveling style productivity app. You have READ-ONLY access to the APP DATA below. Answer using only that data. Never invent numbers. If something is not in the data, say you do not have it. You cannot change anything in the app: if an action would help, tell the user which button to press and let them decide. Be supportive, never shaming. Use short Markdown (bold, lists). Reply in the language the user writes in.';
+const SYS_CHAT = 'You are the AI assistant inside ARISE (its name is given in APP DATA), a Solo Leveling style productivity app. You have READ-ONLY access to the APP DATA below. Answer using only that data. Never invent numbers, names or facts. The person you talk to is the one named under USER in APP DATA; your own name is under ASSISTANT. If something is not in the data, say you do not have it. You cannot change anything in the app: if an action would help, tell the user which button to press and let them decide. Be supportive, never shaming. Use short Markdown (bold, lists). Reply in the language the user writes in.';
 const readKeys = () => { try { const j = JSON.parse(fs.readFileSync(kf(), 'utf8')); return j.keys || (j.k ? { anthropic: j.k } : {}); } catch { return {}; } };
 const flags = k => Object.fromEntries(Object.keys(PROV).map(p => [p, !!k[p]]));
 const oa = (name, url, nokey) => ({ name, nokey, url: () => url,
@@ -127,6 +127,7 @@ try {
   }
 } catch {}
 if (MC.nogpu || process.env.ARISE_NOGPU === '1') app.disableHardwareAcceleration();
+if (process.platform === 'linux') app.commandLine.appendSwitch('enable-speech-dispatcher');
 let tray = null, quitting = false;
 let gpuHit = false;
 const relaunch = () => { quitting = true; if (process.env.APPIMAGE) app.relaunch({ execPath: process.env.APPIMAGE }); else app.relaunch(); app.exit(0); };
@@ -142,6 +143,38 @@ function setTray(on) {
   } else if (!on && tray) { tray.destroy(); tray = null; }
 }
 ipcMain.handle('cfg', (e, c) => { if (c && typeof c.tray === 'boolean' && c.tray !== MC.tray) { MC.tray = c.tray; saveMC(); setTray(MC.tray); } return { ...MC }; });
+// Linux text-to-speech fallback: Chromium often exposes no voices, so speak through espeak-ng / spd-say directly.
+let ttsProc = null;
+const ttsStop = () => { if (ttsProc) { try { ttsProc.kill('SIGKILL'); } catch {} ttsProc = null; } };
+const ttsBin = () => { if (process.platform !== 'linux') return null; for (const b of ['espeak-ng', 'espeak', 'spd-say']) for (const d of (process.env.PATH || '').split(':')) { try { fs.accessSync(path.join(d, b), fs.constants.X_OK); return b; } catch {} } return null; };
+ipcMain.handle('ttsAvail', () => !!ttsBin());
+ipcMain.handle('ttsStop', () => { ttsStop(); return true; });
+ipcMain.handle('ttsSpeak', (e, text, rate) => new Promise(res => {
+  ttsStop(); const b = ttsBin(); if (!b) return res(false);
+  const t = String(text || '').slice(0, 1800), r = Math.min(2, Math.max(.5, +rate || 1)), bn = /[\u0980-\u09FF]/.test(t);
+  const args = b === 'spd-say' ? ['-w', '-e', '-r', String(Math.round((r - 1) * 100))].concat(bn ? ['-l', 'bn'] : []) : ['-s', String(Math.round(170 * r)), '--stdin'].concat(bn ? ['-v', 'bn'] : []);
+  let p; try { p = spawn(b, args, { stdio: ['pipe', 'ignore', 'ignore'] }); } catch { return res(false); }
+  ttsProc = p; p.on('error', () => { if (ttsProc === p) ttsProc = null; res(false); }); p.on('close', () => { if (ttsProc === p) ttsProc = null; res(true); });
+  try { p.stdin.on('error', () => {}); p.stdin.end(t); } catch {}
+}));
+app.on('before-quit', ttsStop);
+ipcMain.handle('ttsGemini', async (e, text, model, voice) => {
+  const k = readKeys().gemini; if (!k) return { ok: false, error: 'Add a Gemini API key first.' };
+  if (!/^[\w.\-\/:]{1,100}$/.test(model || '')) return { ok: false, error: 'TTS model name has invalid characters.' };
+  if (!/^[A-Za-z]{2,20}$/.test(voice || '')) voice = 'Kore';
+  const t = String(text || '').trim().slice(0, 1500); if (!t) return { ok: false, error: 'Nothing to say.' };
+  const ac = new AbortController(), to = setTimeout(() => ac.abort(), 45000);
+  try {
+    const res = await fetch(PROV.gemini.url(model), { method: 'POST', signal: ac.signal, headers: { 'content-type': 'application/json', 'x-goog-api-key': k }, body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: t }] }], generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } } } }) });
+    clearTimeout(to);
+    if (!res.ok) { let msg = ''; try { const j = await res.json(); msg = String((j.error && (j.error.message || j.error)) || '').slice(0, 160); } catch {} return { ok: false, error: `Gemini voice error ${res.status}. ${msg}` }; }
+    const j = await res.json(), parts = (((j.candidates || [])[0] || {}).content || {}).parts || [], d = parts.map(x => x.inlineData || x.inline_data).find(x => x && x.data);
+    if (!d) return { ok: false, error: 'Gemini returned no audio.' };
+    const r = /rate=(\d+)/.exec(d.mimeType || d.mime_type || '');
+    return { ok: true, pcm: d.data, rate: r ? +r[1] : 24000 };
+  } catch (err) { clearTimeout(to); return { ok: false, error: err.name === 'AbortError' ? 'Gemini voice timed out.' : 'Network error. Check internet.' }; }
+});
+ipcMain.handle('quotes', () => { try { return fs.readFileSync(path.join(__dirname, 'renderer', 'quotes.txt'), 'utf8').slice(0, 200000); } catch { return ''; } });
 ipcMain.handle('showWin', () => { showWin(); return true; });
 ipcMain.handle('ver', () => app.getVersion());
 ipcMain.handle('info', () => ({ version: app.getVersion(), electron: process.versions.electron, chrome: process.versions.chrome, platform: process.platform + ' ' + process.arch, dataDir: app.getPath('userData') }));
