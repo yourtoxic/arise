@@ -1,8 +1,8 @@
-/* ARISE prayer times (optional, off by default). Local astronomical calculation + optional Aladhan monthly cache. */
+/* ARISE prayer times (on by default, can be turned off in Settings). Local astronomical calculation + optional Aladhan monthly cache. */
 const PRN = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
 const PRL = { fajr: ['Fajr', 'الفجر'], dhuhr: ['Dhuhr', 'الظهر'], asr: ['Asr', 'العصر'], maghrib: ['Maghrib', 'المغرب'], isha: ['Isha', 'العشاء'] };
 const PM = { karachi: { n: 'University of Islamic Sciences, Karachi', f: 18, i: 18, api: 1 }, mwl: { n: 'Muslim World League', f: 18, i: 17, api: 3 }, isna: { n: 'ISNA (North America)', f: 15, i: 15, api: 2 }, egypt: { n: 'Egyptian General Authority', f: 19.5, i: 17.5, api: 5 }, makkah: { n: 'Umm al-Qura, Makkah', f: 18.5, i: '90 min', api: 4 } };
-const prS = () => { const P = S.pr = S.pr || {}; if (P.on === undefined) P.on = false; P.loc = P.loc || null; if (!PM[P.method]) P.method = 'karachi'; P.school = P.school === 0 ? 0 : 1; P.h24 = !!P.h24; if (P.before === undefined) P.before = 10; P.rem = P.rem || {}; PRN.forEach(k => { P.rem[k] = P.rem[k] || { on: true, at: true }; }); P.cache = P.cache || null; P.fired = P.fired || {}; return P; };
+const prS = () => { const P = S.pr = S.pr || {}; if (P.on === undefined) P.on = true; if (!P.dflt) { P.dflt = 1; if (P.on === false && !P.loc) P.on = true; } P.loc = P.loc || null; if (!PM[P.method]) P.method = 'karachi'; P.school = P.school === 0 ? 0 : 1; P.h24 = !!P.h24; if (P.before === undefined) P.before = 10; P.rem = P.rem || {}; PRN.forEach(k => { P.rem[k] = P.rem[k] || { on: true, at: true }; }); P.cache = P.cache || null; P.fired = P.fired || {}; return P; };
 /* ---- time zone helpers (IANA zone of the chosen location, DST safe) ---- */
 const tzp = (ts, tz) => { const o = {}; new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' }).formatToParts(ts).forEach(p => { if (p.type !== 'literal') o[p.type] = +p.value; }); return o; };
 const tzOff = (ts, tz) => { const p = tzp(ts, tz); return Date.UTC(p.year, p.month - 1, p.day, p.hour % 24, p.minute, p.second) - Math.floor(ts / 1000) * 1000; };
@@ -121,6 +121,7 @@ const prCard = () => { const P = S.pr; if (!P || !P.on) return ''; if (!P.loc) r
 const prSettings = () => { const P = prS(); return `<div class="win"><h3>Prayer (optional)</h3><div class="row"><label><input type="checkbox" id="spr" ${P.on ? 'checked' : ''}> Enable prayer times, countdown and reminders</label></div>
   <div class="row"><label>Method <select id="spm">${Object.entries(PM).map(([k, m]) => `<option value="${k}" ${P.method === k ? 'selected' : ''}>${m.n}</option>`).join('')}</select></label><label>Asr <select id="spa"><option value="1" ${P.school ? 'selected' : ''}>Hanafi (later Asr)</option><option value="0" ${!P.school ? 'selected' : ''}>Standard (Shafi\u2019i, Maliki, Hanbali)</option></select></label><label><input type="checkbox" id="sph" ${P.h24 ? 'checked' : ''}> 24-hour clock</label></div>
   <div class="row"><button class="btn" data-act="pr_cfg">Save prayer settings</button>${P.on ? '<button class="btn q" data-go="prayer">Open Prayer</button>' : ''}</div><small>Times are calculated on your device and refreshed from an online service once a month when internet is available. Choose your location on the Prayer page.</small></div>`; };
+const prOn = () => !!prS().on;
 const prMirror = () => { const P = prS(); if (P.on === prMirror.on) return; prMirror.on = P.on; };
 EXT.pr_ = b => {
   const a = b.dataset.act, P = prS(), g = i => (document.getElementById(i) || {});

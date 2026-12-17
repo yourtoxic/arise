@@ -1,23 +1,25 @@
-const { app, BrowserWindow, ipcMain, Menu, Tray, nativeImage, Notification, session } = require('electron');
+const { app, BrowserWindow, ipcMain, Menu, Tray, nativeImage, Notification, session, dialog, shell } = require('electron');
 const fs = require('fs'), path = require('path'), { spawn } = require('child_process');
 let autoUpdater = null; try { autoUpdater = require('electron-updater').autoUpdater; } catch {}
 if (process.env.APPIMAGE) app.commandLine.appendSwitch('no-sandbox');
 app.commandLine.appendSwitch('disable-features', 'IntensiveWakeUpThrottling');
+app.commandLine.appendSwitch('disable-renderer-backgrounding'); app.commandLine.appendSwitch('disable-background-timer-throttling');
 let win = null;
 const APP_ID = (() => { try { return (require('./package.json').build || {}).appId || 'com.arise.app'; } catch { return 'com.arise.app'; } })();
 if (process.platform === 'win32') app.setAppUserModelId(app.isPackaged ? APP_ID : process.execPath);
 const file = () => path.join(app.getPath('userData'), 'arise.json');
 const kf = () => path.join(app.getPath('userData'), 'arise-key.json');
 const SYS = 'You are a supportive productivity coach inside the ARISE app. Use only the data given. Never shame the user. Be concise, concrete and realistic. Plain text only.';
+let MAXTOK = 1200;
 const SYS_CHAT = 'You are the AI assistant inside ARISE (its name is given in APP DATA), a Solo Leveling style productivity app. You have READ-ONLY access to the APP DATA below. Answer using only that data. Never invent numbers, names or facts. The person you talk to is the one named under USER in APP DATA; your own name is under ASSISTANT. If something is not in the data, say you do not have it. You cannot change anything in the app: if an action would help, tell the user which button to press and let them decide. Be supportive, never shaming. Use short Markdown (bold, lists). Reply in the language the user writes in.';
 const readKeys = () => { try { const j = JSON.parse(fs.readFileSync(kf(), 'utf8')); return j.keys || (j.k ? { anthropic: j.k } : {}); } catch { return {}; } };
 const flags = k => Object.fromEntries(Object.keys(PROV).map(p => [p, !!k[p]]));
 const oa = (name, url, nokey) => ({ name, nokey, url: () => url,
-  req: (k, m, msgs, sys) => ({ h: k ? { authorization: 'Bearer ' + k } : {}, b: { model: m, max_tokens: 1200, messages: [{ role: 'system', content: sys }, ...msgs] } }),
+  req: (k, m, msgs, sys) => ({ h: k ? { authorization: 'Bearer ' + k } : {}, b: { model: m, max_tokens: MAXTOK, messages: [{ role: 'system', content: sys }, ...msgs] } }),
   out: j => (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || '' });
 const PROV = {
   anthropic: { name: 'Anthropic', url: () => 'https://api.anthropic.com/v1/messages',
-    req: (k, m, msgs, sys) => ({ h: { 'x-api-key': k, 'anthropic-version': '2023-06-01' }, b: { model: m, max_tokens: 1200, system: sys, messages: msgs } }),
+    req: (k, m, msgs, sys) => ({ h: { 'x-api-key': k, 'anthropic-version': '2023-06-01' }, b: { model: m, max_tokens: MAXTOK, system: sys, messages: msgs } }),
     out: j => (j.content || []).filter(b => b.type === 'text').map(b => b.text).join('\n') },
   gemini: { name: 'Gemini', url: m => `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`,
     req: (k, m, msgs, sys) => ({ h: { 'x-goog-api-key': k }, b: { systemInstruction: { parts: [{ text: sys }] }, contents: msgs.map(x => ({ role: x.role === 'assistant' ? 'model' : 'user', parts: [{ text: x.content }] })) } }),
@@ -82,10 +84,11 @@ ipcMain.handle('setKey', (e, p, k) => {
   fs.writeFileSync(kf(), JSON.stringify({ keys }), { mode: 0o600 }); return flags(keys);
 });
 ipcMain.handle('coach', (e, p, model, prompt) => callAI(p, model, SYS, [{ role: 'user', content: String(prompt).slice(0, 6000) }]));
-ipcMain.handle('chat', (e, p, model, ctx, msgs) => {
+ipcMain.handle('chat', (e, p, model, ctx, msgs, sys) => {
   const m = (Array.isArray(msgs) ? msgs : []).filter(x => x && (x.role === 'user' || x.role === 'assistant') && typeof x.content === 'string').slice(-14).map(x => ({ role: x.role, content: x.content.slice(0, 4000) }));
   while (m.length && m[0].role !== 'user') m.shift();
   if (!m.length) return { ok: false, error: 'Nothing to send.' };
+  if (typeof sys === 'string' && sys) { MAXTOK = 4096; const r = callAI(p, model, sys.slice(0, 3000), m); MAXTOK = 1200; return r; } // task prompt (Vocu): own system prompt, longer reply
   return callAI(p, model, SYS_CHAT + '\n\nAPP DATA (read-only):\n' + String(ctx || '').slice(0, 14000), m);
 });
 const NET_OK = new Set(['api.aladhan.com', 'geocoding-api.open-meteo.com', 'ipwho.is']);
@@ -175,6 +178,17 @@ ipcMain.handle('ttsGemini', async (e, text, model, voice) => {
   } catch (err) { clearTimeout(to); return { ok: false, error: err.name === 'AbortError' ? 'Gemini voice timed out.' : 'Network error. Check internet.' }; }
 });
 ipcMain.handle('quotes', () => { try { return fs.readFileSync(path.join(__dirname, 'renderer', 'quotes.txt'), 'utf8').slice(0, 200000); } catch { return ''; } });
+ipcMain.handle('ringAlert', () => { showWin(); try { win.flashFrame(true); } catch {} return true; });
+const vocuDir = () => path.join(app.getPath('userData'), 'vocabulary');
+ipcMain.handle('vocuSync', (e, saved, draft) => { try { fs.mkdirSync(vocuDir(), { recursive: true }); fs.writeFileSync(path.join(vocuDir(), 'saved.txt'), String(saved || '').slice(0, 2e6)); fs.writeFileSync(path.join(vocuDir(), 'draft.txt'), String(draft || '').slice(0, 2e6)); return true; } catch { return false; } });
+ipcMain.handle('vocuDir', () => { try { fs.mkdirSync(vocuDir(), { recursive: true }); } catch {} return shell.openPath(vocuDir()); });
+ipcMain.handle('saveTxt', async (e, name, text) => {
+  const safe = String(name || 'arise.txt').replace(/[^\w.\- ]/g, '_').slice(0, 60);
+  const r = await dialog.showSaveDialog(win, { defaultPath: path.join(app.getPath('documents'), safe), filters: [{ name: 'Text', extensions: ['txt'] }] });
+  if (r.canceled || !r.filePath) return { ok: false };
+  try { fs.writeFileSync(r.filePath, String(text || '').slice(0, 2e6)); return { ok: true, path: r.filePath }; } catch { return { ok: false }; }
+});
+ipcMain.handle('openExt', (e, u) => { if (typeof u === 'string' && /^https:\/\/github\.com\/yourtoxic\/arise(\/|$)/.test(u)) { shell.openExternal(u); return true; } return false; });
 ipcMain.handle('showWin', () => { showWin(); return true; });
 ipcMain.handle('ver', () => app.getVersion());
 ipcMain.handle('info', () => ({ version: app.getVersion(), electron: process.versions.electron, chrome: process.versions.chrome, platform: process.platform + ' ' + process.arch, dataDir: app.getPath('userData') }));
@@ -205,12 +219,12 @@ else {
     session.defaultSession.setPermissionRequestHandler((wc, perm, cb) => cb(ok.includes(perm)));
     session.defaultSession.setPermissionCheckHandler((wc, perm) => ok.includes(perm));
     win = new BrowserWindow({ width: 1100, height: 720, minWidth: 700, backgroundColor: '#050505', title: 'ARISE', icon: path.join(__dirname, 'renderer/assets/icon.png'),
-      webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true } });
+      webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, backgroundThrottling: false } });
     win.loadFile('renderer/index.html');
     let bad = 0;
     win.webContents.on('render-process-gone', () => { if (bad++ < 2) win.reload(); });
     win.webContents.on('did-fail-load', (e, c, d, u, main) => { if (main && bad++ < 2) setTimeout(() => win && !win.isDestroyed() && win.loadFile('renderer/index.html'), 600); });
-    win.on('focus', () => { try { win.webContents.focus(); } catch {} });
+    win.on('focus', () => { try { win.flashFrame(false); win.webContents.focus(); } catch {} });
     win.on('close', e => {
       if (quitting || !MC.tray) return;
       e.preventDefault(); win.hide();

@@ -23,4 +23,4 @@ function qTick() {
   }
 }
 setInterval(qTick, 400);
-try { window.arise.quotes().then(t => { QS = qShuffle(qParse(t)); if (QS.length && typeof view !== 'undefined' && view === 'dash') render(); }); } catch {}
+try { pageLoaded.then(() => window.arise.quotes()).then(t => { QS = qShuffle(qParse(t)); if (QS.length && typeof view !== 'undefined' && view === 'dash') render(); }); } catch {}
