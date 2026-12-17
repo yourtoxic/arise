@@ -2,7 +2,6 @@
 
 <img src="build/icon.png" alt="ARISE" width="160" />
 
-
 # ARISE
 
 **From Zero to Unstoppable.**
@@ -14,7 +13,6 @@ Turn real tasks into quests, earn XP, level up, and recover fairly when you miss
 ![Linux](https://img.shields.io/badge/Linux-AppImage%20%C2%B7%20deb%20%C2%B7%20pacman-0a0a0a?style=for-the-badge&logo=linux&logoColor=white)
 ![Arch](https://img.shields.io/badge/Arch%20%2F%20CachyOS-supported-1793d1?style=for-the-badge&logo=archlinux&logoColor=white)
 ![Windows](https://img.shields.io/badge/Windows-installer-0078d4?style=for-the-badge&logo=windows&logoColor=white)
-![License](https://img.shields.io/badge/license-MIT-2ea043?style=for-the-badge)
 
 </div>
 
@@ -22,8 +20,10 @@ Turn real tasks into quests, earn XP, level up, and recover fairly when you miss
 > It is not affiliated with or endorsed by its creators or publishers.
 > All rights to *Solo Leveling* belong to their owners. No official art, music or logos are included.
 
-<!-- Add a screenshot: put it at docs/screenshot.png, then uncomment -->
-<!-- ![ARISE dashboard](docs/screenshot.png) -->
+<!-- Main screenshot: put it at docs/screenshots/dashboard.png, then remove the comment markers -->
+<!--
+<p align="center"><img src="docs/screenshots/dashboard.png" alt="ARISE dashboard" width="900"></p>
+-->
 
 ---
 
@@ -33,6 +33,35 @@ Turn real tasks into quests, earn XP, level up, and recover fairly when you miss
 - Fair penalties: capped, visible, reversible, never harmful
 - Easy restart after a bad day, no shaming
 - Everything stays on your computer. No account, no tracking
+
+---
+
+## Screenshots
+
+
+<table>
+  <tr>
+    <td align="center"><img src="build/screenshots/dashboard.png" alt="Dashboard"><br><sub>Dashboard</sub></td>
+    <td align="center"><img src="build/screenshots/dungeon.png" alt="Dungeon"><br><sub>Dungeon</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="build/screenshots/quest.png" alt="Quests"><br><sub>Quests</sub></td>
+    <td align="center"><img src="build/screenshots/army.png" alt="Shadow Army"><br><sub>Shadow Army</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="build/screenshots/vocu.png" alt="Vocu"><br><sub>Vocu</sub></td>
+    <td align="center"><img src="build/screenshots/clock.png" alt="Clock"><br><sub>Clock</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="build/screenshots/alarm.png" alt="Alarm"><br><sub>Alarm</sub></td>
+    <td align="center"><img src="build/screenshots/nyxis.png" alt="Nyxis"><br><sub>Nyxis</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="build/screenshots/prayer.png" alt="Prayer"><br><sub>Prayer</sub></td>
+    <td align="center"><img src="build/screenshots/about.png" alt="About"><br><sub>About</sub></td>
+  </tr>
+</table>
+
 
 ---
 
@@ -62,14 +91,6 @@ Or run without FUSE:
 ./ARISE-linux-x64.AppImage --appimage-extract-and-run
 ```
 
-**AUR-style build from the release AppImage:**
-
-```bash
-cd packaging/arch/arise-bin
-updpkgsums
-makepkg -si
-```
-
 **Blank window?** ARISE clears stale GPU caches after every update and switches to software rendering by itself if the GPU process crashes. To force it:
 
 ```bash
@@ -80,12 +101,26 @@ Still blank? Start it from a terminal and read the output.
 
 </details>
 
+<details>
+<summary><b>Spoken replies on Linux</b></summary>
+
+If your system has no text-to-speech voices, install them:
+
+```bash
+sudo pacman -S espeak-ng speech-dispatcher      # Arch, CachyOS
+sudo apt install espeak-ng speech-dispatcher    # Ubuntu, Debian
+```
+
+ARISE then speaks through `espeak-ng`. For a natural voice, pick **Gemini** as the reply voice in Nyxis, Voice settings.
+
+</details>
+
 ### Updates
 
 - **AppImage**: checks GitHub Releases, downloads and installs in place. The file name stays the same, so app managers keep the path.
 - **deb / pacman**: install the new package over the old one. Your data is kept.
 
-Your data lives in the app data folder (Settings, About shows the path). Updating never touches it.
+Your data lives in the app data folder (About shows the path). Updating never touches it.
 
 ---
 
@@ -93,23 +128,47 @@ Your data lives in the app data folder (Settings, About shows the path). Updatin
 
 | Area | What it does |
 | --- | --- |
-| Dashboard | Rank badge, level, XP bar, HP / MP / Stamina, five stats, daily quests, system messages |
+| Dashboard | Rank badge, level, XP bar, HP / MP / Stamina rings, quick stats, daily goals, daily quests, System messages, quote ticker |
 | Quests | Priority, due time, repeat daily or weekly, subtasks, "Start for 5 min" button |
 | Calendar | Month view, per-day details, add quests to any day, rest days marked |
 | Status | 7-day planned vs cleared chart, focus chart, activity log, XP ledger |
 | Skills | Learning tracker with session logs and revision reminders |
-| Shadow Army | Focus timer ("dungeon"), unlocks shadow soldiers by total focus time. Each gives a small passive bonus |
-| Puzzle | Dual N-Back, Nonograms (pixel art collection), Sudoku / Killer / Wordoku, Logic Grid, Block Puzzle. Daily challenges, saved progress, capped XP |
+| Shadow Army | Dungeon gate with presets (15 / 25 / 45 / 60 / 90 min) and reward preview, full-screen focus timer, shadow soldiers unlocked by total focus time |
+| Vocu | Daily vocabulary written by Nyxis. Saved and Draft lists with `.txt` export |
+| Clock | Digital clock with themes, fonts and colors, plus an alarm manager (repeat, snooze, skip, sounds) |
+| Puzzle | Dual N-Back, Nonograms, Sudoku / Killer / Wordoku, Logic Grid, Block Puzzle. Daily challenges, saved progress, capped XP |
 | Inventory | Badges for milestones |
-| Nyxis (AI assistant) | Optional, rename it in Settings. Text chat and Voice mode. Read-only, suggestions only |
+| Nyxis (AI assistant) | Text chat and Voice mode. Read-only, suggestions only |
 | Profile | Name, goal, avatar, rank title, lifetime totals |
-| Prayer | Optional, off by default. Location based prayer times, countdown, rak’ah and rules, reminders, offline calculation. Hidden from the menu while turned off |
+| Prayer | On by default, turn it off in Settings. Location based prayer times, countdown, rak’ah and rules, reminders, offline calculation |
 | Guide | In-app instructions |
 | Settings | Penalty config, rest days, reminders, data export and import |
 
 ### First run
 
 A short setup asks for name, age, height, weight and hobbies. Every step except the name can be skipped, and everything is editable later in Profile.
+
+---
+
+## Vocu: daily vocabulary
+
+1. Open **Vocu**, type a topic (for example `historical`), choose how many words (1 to 20) and press **Generate**.
+2. Every word comes with part of speech, pronunciation, meaning, an optional Bangla meaning and an example.
+3. The words stay for the whole day. New words can be generated the next day.
+4. Tick a word when learned: **+1 XP** and it moves to **Saved**.
+5. Words not ticked when the day ends move to **Draft** and cost **5 XP** each. Tick a Draft word later to move it to Saved.
+6. **Export .txt** saves the Saved or Draft list. ARISE also keeps a copy in its data folder.
+
+Vocu needs a provider and key in Nyxis (Provider and key).
+
+---
+
+## Clock and alarms
+
+- **Clock**: digital time with seconds, date, day and month. Customize font, theme, accent color, background, seconds, date, 12/24-hour and blinking colon.
+- **Alarm**: label, repeat days (none = once), sound, volume, gradual volume and snooze. Skip next, copy and delete from the list. Quick alarms for 5, 10, 30 minutes or 1 hour.
+- Alarms ring with a full-screen alert and a desktop notification, and keep working while ARISE is minimized or in the system tray.
+- Alarms cannot wake a sleeping computer. Alarms missed in the last 30 minutes are reported when ARISE opens.
 
 ---
 
@@ -122,17 +181,17 @@ Bring your own API key. Keys are stored only on your computer, in a file readabl
 - Default Gemini model: `gemini-3.5-flash-lite`
 - Nyxis can read your app data to answer questions. It cannot change anything. It tells you which button to press and you decide.
 - Replies follow the language you write in.
+- Provider and key and Voice settings are collapsed by default. Click a header to open it.
 
 ### Voice mode
 
 1. Tap the mic and speak
 2. Speech is transcribed by **Gemini** or **Groq (Whisper)**
-3. Nyxis replies in text and, if enabled, out loud with your system voice
+3. Nyxis replies in text and, if enabled, out loud. Reply voice: **Gemini** (natural, eight voices) or **System** (offline)
 
-- **Stop speaking** works in every state: listening, transcribing, thinking, speaking
-- Tap the mic while a reply is playing to cancel it and talk again
-- Audio is recorded only while you are listening and is sent only to the speech provider you chose
-- Linux: install `speech-dispatcher` for spoken replies
+- **Stop speaking** works in every state. Tap the mic while a reply is playing to cancel it and talk again.
+- Audio is recorded only while you are listening and is sent only to the speech provider you chose.
+- Gemini voice sends the reply text to Google to create the audio. Choose the System voice to stay offline.
 
 ---
 
@@ -161,9 +220,9 @@ Activity and wellness numbers are manual personal tracking, not medical advice.
 
 ---
 
-## Prayer times (optional)
+## Prayer times
 
-Off by default. Turn it on in **Settings, Prayer**.
+On by default. To hide it, turn it off in **Settings, Prayer**. The menu item then disappears.
 
 - Pick a calculation method and Asr school
 - Choose your location by city search, IP detection, or manual coordinates. Nothing is sent until you press a button
@@ -189,7 +248,7 @@ npm start
 | `npm run build:pacman` | Arch / CachyOS package |
 | `npx electron-builder --linux AppImage` | AppImage |
 
-Releases are built by GitHub Actions. Push a tag like `v1.1.1` and the workflow publishes the AppImage, deb, pacman package and Windows installer.
+Releases are built by GitHub Actions. Publish a release with a tag like `v1.2.0` and the workflow adds the AppImage, deb, pacman package and Windows installer.
 
 ---
 
@@ -197,10 +256,12 @@ Releases are built by GitHub Actions. Push a tag like `v1.1.1` and the workflow 
 
 - No account, no analytics, no tracking
 - All progress, notes and settings stay on your computer
-- Network is used only for: update checks, your chosen AI provider, voice transcription, and optional prayer time lookups
+- Network is used only for: update checks, your chosen AI provider (Nyxis, Vocu, voice), voice audio, and optional prayer time lookups
 
 ---
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+See [LICENSE](LICENSE).
+
+
